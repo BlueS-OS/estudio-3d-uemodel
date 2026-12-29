@@ -27,6 +27,7 @@ El estudio local ya no depende de `vendor/`: dibuja los modelos con un motor pro
 ```text
 engine/ueformat.js     analizador UEFormat: .uemodel (LOD, secciones de material, huesos,
                        sockets, morph targets, UV, tangentes, pesos) y .ueanim (pistas)
+engine/rig.js          cuatro influencias de skinning por vértice e interpolación de claves
 engine/paths.js        rutas lógicas de recursos (Client/Content/… → Game/…)
 engine/materials.js    JSON de materiales de Unreal → materiales de three.js y texturas
 engine/viewer.js       escena, cámara, luces, piso, carga de modelos y capturas
@@ -38,7 +39,7 @@ engine/lib/            three.module.min.js, OrbitControls.js y THREE-LICENSE.txt
 
 Dentro de `wuwa-studio-uemodel/`, ejecuta `node server.js` o `start.cmd` y abre <http://127.0.0.1:8790/studio/>. Puerto alternativo: `node server.js 9000`. Hace falta Node.js; solo escucha en `127.0.0.1`. Si faltan recursos, se muestra una página de configuración en lugar de un visor roto.
 
-### Fase 1 del visor propio (actual)
+### Fase 1 del visor propio
 
 - **Modelos**: pega la ruta absoluta de una carpeta exportada que incluya `.uemodel` o solo `.ueanim`. El servidor la indexa (sin copiar ni subir nada) y la recuerda en `data/models.local.json`. Puedes seleccionar un modelo, adjuntar animaciones de otra carpeta al modelo actual y quitar una carpeta del listado sin borrar archivos.
 - **Escena**: fondos (Estudio, Niebla, Noche, Papel y Transparente), piso y cuadrícula, giro automático, iluminación (Estudio, Cálida, Fría), exposición y restablecer vista. Las preferencias se recuerdan en este navegador.
@@ -47,7 +48,13 @@ Dentro de `wuwa-studio-uemodel/`, ejecuta `node server.js` o `start.cmd` y abre 
 - **Recursos**: descarga un ZIP con el modelo cargado, sus materiales JSON y las texturas que usa (rutas `Game/…`).
 - **Atajos**: `P` captura PNG, `F` restablece la vista y `Esc` cierra el panel.
 
-Limitaciones conocidas de la Fase 1: los materiales toon del juego se aproximan con materiales PBR (`MeshStandardMaterial` / `MeshPhysicalMaterial`), sin los mapas de brillo `EM` ni el shader toon completo; los cristales translúcidos se aproximan con su color base; huesos, pesos, morph targets y `.ueanim` ya se analizan, pero **la animación, la pose y las expresiones llegan en las Fases 2 y 3**.
+### Fase 2: animación y pose
+
+- **Animar**: esqueleto deformable con pesos por vértice, selección de `.ueanim` locales, carga bajo demanda, reproducción/pausa, línea de tiempo, velocidad y bucle. `Espacio` alterna reproducción y pausa.
+- **Pose**: selecciona un hueso y rota sus ejes locales hasta ±90° sobre el fotograma pausado; puedes restablecer esos ajustes o volver a la pose de reposo. Una captura PNG conserva la pose visible.
+- Al cambiar de modelo se limpian la animación y la pose anteriores; las carpetas adjuntas continúan siendo privadas y se usan desde el servidor local.
+
+Limitaciones conocidas: los materiales toon del juego se aproximan con materiales PBR (`MeshStandardMaterial` / `MeshPhysicalMaterial`), sin los mapas de brillo `EM` ni el shader toon completo; los cristales translúcidos se aproximan con su color base. Se usan hasta cuatro pesos por vértice; los archivos `.ueanim` aditivos y las curvas faciales no se reproducen todavía. Los morph targets se analizan, pero sus controles de **expresiones** llegarán en la Fase 3.
 
 ### Recursos locales que no se publican
 
@@ -76,7 +83,7 @@ Si tienes acceso legítimo a una exportación local de Zhezhi, con **Zhezhi** ab
 <tu-export>/Client/Content/Aki/Sequence/SequenceAnim/DialogAnim/FemaleM/Zhezhi/Body
 ```
 
-Se detectan los `.ueanim` de esa carpeta y sus subcarpetas (por ejemplo, 126 en una exportación completa de diálogos). Pulsa **Adjuntar N animaciones al modelo actual** para asociarlas al modelo abierto; la asociación se recuerda para ese modelo y puedes desactivarla desde el mismo botón. En la Fase 1 las animaciones solo se cuentan y se preparan: la línea de tiempo y la reproducción llegan en la Fase 2, y usan el mismo esqueleto que el modelo.
+Se detectan los `.ueanim` de esa carpeta y sus subcarpetas (por ejemplo, 126 en una exportación completa de diálogos). Pulsa **Adjuntar N animaciones al modelo actual** para asociarlas al modelo abierto; la asociación se recuerda para ese modelo y puedes desactivarla desde el mismo botón. Ábrelas desde **Animar**: la línea de tiempo y la reproducción usan el esqueleto del modelo.
 
 Comprobaciones del código: `node --test server.test.js`. La prueba visual local `browser-smoke.cjs` requiere los recursos privados y, por tanto, no se incluye en el repositorio público.
 

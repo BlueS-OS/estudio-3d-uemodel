@@ -2,7 +2,8 @@
 // Escena, cámara, luces, piso, carga de .uemodel con sus materiales y capturas.
 import * as THREE from 'three';
 import { OrbitControls } from './lib/OrbitControls.js';
-import { parseModel } from './ueformat.js';
+import { parseModel, parseAnimation } from './ueformat.js';
+import { packWeights, keyPair } from './rig.js';
 import { MaterialStore } from './materials.js';
 import { zipPath } from './paths.js';
 
@@ -66,6 +67,14 @@ export class Viewer {
     this.loadInfo = null;
     this.bounds = null;
     this.home = null;
+    this.rig = null;
+    this.animation = null;
+    this.animationTime = 0;
+    this.playing = false;
+    this.playbackSpeed = 1;
+    this.animationLoop = true;
+    this.animationRequest = 0;
+    this.pose = new Map();
     this.background = 'estudio';
     this.floorVisible = true;
     this.lightPreset = 'estudio';
@@ -215,6 +224,7 @@ export class Viewer {
   }
 
   disposeModel() {
+    this.stopAnimation();
     if (this.upright) {
       for (const section of this.sections) {
         this.upright.remove(section.mesh);
@@ -222,6 +232,7 @@ export class Viewer {
       }
       this.modelGroup.remove(this.upright);
     }
+    this.rig?.skeleton.dispose();
     this.store?.dispose();
     this.sections = [];
     this.upright = null;
@@ -229,6 +240,7 @@ export class Viewer {
     this.store = null;
     this.loadInfo = null;
     this.bounds = null;
+    this.rig = null;
   }
 
   clear() {
@@ -296,6 +308,32 @@ export class Viewer {
     upright.rotation.x = -Math.PI / 2; // Z-arriba de UEFormat → Y-arriba de three.js
     const sections = [];
 
+    // Los huesos y la geometría comparten el espacio local Z-arriba de UEFormat.
+    // El grupo upright transforma ambos una sola vez para dibujarlos Y-arriba.
+    let rig = null;
+    let skin = null;
+    if (model.bones.length && lod.weights.length) {
+      const packed = packWeights(lod.weights, vertexCount, model.bones.length);
+      skin = {
+        index: new THREE.BufferAttribute(packed.indices, 4),
+        weight: new THREE.BufferAttribute(packed.values, 4),
+      };
+      const bones = model.bones.map((data) => {
+        const bone = new THREE.Bone();
+        bone.name = data.name;
+        bone.position.fromArray(data.position);
+        bone.quaternion.fromArray(data.rotation);
+        bone.scale.fromArray(data.scale);
+        return bone;
+      });
+      bones.forEach((bone, index) => {
+        const parent = model.bones[index].parent;
+        if (parent >= 0 && parent < bones.length && parent !== index) bones[parent].add(bone);
+        else upright.add(bone);
+      });
+      rig = { bones, skeleton: new THREE.Skeleton(bones), byName: new Map(bones.map((bone, index) => [bone.name, index])) };
+    }
+
     lod.materials.forEach((entry, index) => {
       const start = Math.max(0, entry.firstIndex);
       const end = Math.min(lod.indices.length, start + Math.max(0, entry.faceCount) * 3);
@@ -311,10 +349,14 @@ export class Viewer {
       }
       if (tangent) geometry.setAttribute('tangent', new THREE.BufferAttribute(tangent, 4));
       if (uv) geometry.setAttribute('uv', new THREE.BufferAttribute(uv.uv, 2));
+      if (skin) {
+        geometry.setAttribute('skinIndex', skin.index);
+        geometry.setAttribute('skinWeight', skin.weight);
+      }
       geometry.computeBoundingBox();
       geometry.computeBoundingSphere();
 
-      const mesh = new THREE.Mesh(geometry, built[index].material);
+      const mesh = rig ? new THREE.SkinnedMesh(geometry, built[index].material) : new THREE.Mesh(geometry, built[index].material);
       mesh.name = entry.name;
       upright.add(mesh);
 
@@ -323,7 +365,13 @@ export class Viewer {
     });
 
     this.modelGroup.add(upright);
+    if (rig) {
+      upright.updateMatrixWorld(true);
+      rig.skeleton.calculateInverses();
+      for (const section of sections) section.mesh.bind(rig.skeleton);
+    }
     this.upright = upright;
+    this.rig = rig;
     this.model = model;
     this.store = store;
     this.sections = sections;
@@ -430,6 +478,98 @@ export class Viewer {
     for (const section of this.sections) this.setSectionVisible(section.index, visible);
   }
 
+  stopAnimation() {
+    this.animationRequest++;
+    this.playing = false;
+    this.animation = null;
+    this.animationTime = 0;
+    this.pose.clear();
+    this.resetPose();
+  }
+
+  resetPose() {
+    if (!this.rig || !this.model) return;
+    this.rig.bones.forEach((bone, index) => {
+      const data = this.model.bones[index];
+      bone.position.fromArray(data.position);
+      bone.quaternion.fromArray(data.rotation);
+      bone.scale.fromArray(data.scale);
+    });
+    this.upright.updateMatrixWorld(true);
+  }
+
+  async loadAnimation(url) {
+    if (!this.rig) throw new Error('Este modelo no contiene huesos y pesos para animarse.');
+    const token = this.loadToken;
+    const request = ++this.animationRequest;
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`No se pudo leer la animación (HTTP ${response.status}).`);
+    const anim = parseAnimation(await response.arrayBuffer());
+    if (token !== this.loadToken || request !== this.animationRequest) return null;
+    if (anim.additive) throw new Error('Las animaciones aditivas aún no están disponibles.');
+    if (!anim.frameCount || !Number.isFinite(anim.fps) || anim.fps <= 0) throw new Error('La animación no tiene una duración válida.');
+    const tracks = anim.tracks.map((track) => ({ ...track, index: this.rig.byName.get(track.name) })).filter((track) => track.index !== undefined);
+    if (!tracks.length) throw new Error('La animación no contiene huesos compatibles con este modelo.');
+    this.playing = false;
+    this.pose.clear();
+    this.animation = { ...anim, url, tracks };
+    this.animationTime = 0;
+    this.seekAnimation(0);
+    return { name: anim.name, frames: anim.frameCount, fps: anim.fps, duration: this.animationDuration, bones: tracks.length };
+  }
+
+  get animationDuration() {
+    return this.animation ? Math.max(0, (this.animation.frameCount - 1) / this.animation.fps) : 0;
+  }
+
+  seekAnimation(seconds) {
+    if (!this.animation || !this.rig) return;
+    this.animationTime = THREE.MathUtils.clamp(Number(seconds) || 0, 0, this.animationDuration);
+    this.resetPose();
+    const frame = this.animationTime * this.animation.fps;
+    for (const track of this.animation.tracks) {
+      const bone = this.rig.bones[track.index];
+      for (const [keys, property, quaternion] of [
+        [track.positions, bone.position, false],
+        [track.rotations, bone.quaternion, true],
+        [track.scales, bone.scale, false],
+      ]) {
+        const pair = keyPair(keys, frame);
+        if (!pair) continue;
+        const [from, to, alpha] = pair;
+        if (quaternion) property.fromArray(from.value).slerp(new THREE.Quaternion().fromArray(to.value), alpha);
+        else property.fromArray(from.value).lerp(new THREE.Vector3().fromArray(to.value), alpha);
+      }
+    }
+    for (const [index, rotation] of this.pose) {
+      this.rig.bones[index].quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...rotation)));
+    }
+    this.upright.updateMatrixWorld(true);
+  }
+
+  setBoneRotation(index, axis, degrees) {
+    if (!this.rig?.bones[index] || !['x', 'y', 'z'].includes(axis)) return false;
+    const rotation = this.pose.get(index) || [0, 0, 0];
+    rotation['xyz'.indexOf(axis)] = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(Number(degrees) || 0, -90, 90));
+    this.pose.set(index, rotation);
+    this.playing = false;
+    if (this.animation) this.seekAnimation(this.animationTime);
+    else {
+      this.resetPose();
+      for (const [boneIndex, offset] of this.pose) {
+        this.rig.bones[boneIndex].quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...offset)));
+      }
+      this.upright.updateMatrixWorld(true);
+    }
+    return true;
+  }
+
+  clearPose() {
+    this.pose.clear();
+    if (this.animation) this.seekAnimation(this.animationTime);
+    else this.resetPose();
+  }
+
   /** Lista de recursos del modelo cargado para empaquetar un ZIP local. */
   getResources() {
     if (!this.loadInfo || !this.store) return null;
@@ -465,6 +605,17 @@ export class Viewer {
   loop() {
     if (this.disposed) return;
     this.frame = requestAnimationFrame(this.loop);
+    const now = performance.now();
+    if (this.playing && this.animation) {
+      const elapsed = this.lastFrame ? Math.min((now - this.lastFrame) / 1000, 0.1) : 0;
+      let next = this.animationTime + elapsed * this.playbackSpeed;
+      if (next >= this.animationDuration) {
+        if (this.animationLoop && this.animationDuration > 0) next %= this.animationDuration;
+        else { next = this.animationDuration; this.playing = false; }
+      }
+      this.seekAnimation(next);
+    }
+    this.lastFrame = now;
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
   }

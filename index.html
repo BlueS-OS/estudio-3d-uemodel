@@ -29,6 +29,8 @@
   <nav id="tools" aria-label="Herramientas del estudio">
     <button type="button" data-panel="models" aria-pressed="false"><span aria-hidden="true">⬡</span>Modelos</button>
     <button type="button" data-panel="scene" aria-pressed="false"><span aria-hidden="true">▧</span>Escena</button>
+    <button type="button" data-panel="animation" aria-pressed="false"><span aria-hidden="true">▶</span>Animar</button>
+    <button type="button" data-panel="pose" aria-pressed="false"><span aria-hidden="true">♢</span>Pose</button>
     <button type="button" data-panel="parts" aria-pressed="false"><span aria-hidden="true">◈</span>Partes</button>
     <button type="button" data-panel="reference" aria-pressed="false"><span aria-hidden="true">✎</span>Referencia</button>
     <div class="tool-sep" aria-hidden="true"></div>
@@ -45,7 +47,42 @@
     </form>
     <p id="import-result" role="status" aria-live="polite"></p>
     <div id="model-list"></div>
-    <small>Las carpetas se recuerdan al reiniciar y se vuelven a indexar desde su ruta original. Las animaciones <code>.ueanim</code> ya se detectan y se preparan para la siguiente fase del visor.</small>
+    <small>Las carpetas se recuerdan al reiniciar y se vuelven a indexar desde su ruta original. Adjunta animaciones <code>.ueanim</code> y reprodúcelas en <strong>Animar</strong>.</small>
+  </aside>
+
+  <aside id="animation-panel" class="studio-panel" hidden aria-label="Animaciones del modelo">
+    <div class="panel-head"><h2>Animar</h2><button type="button" data-close aria-label="Cerrar panel">×</button></div>
+    <p>Reproduce las animaciones locales sobre los huesos del modelo. Se cargan solo cuando las eliges.</p>
+    <label class="field-label" for="animation-select">Animación</label>
+    <select id="animation-select"><option value="">Elige una animación…</option></select>
+    <p id="animation-status" role="status" aria-live="polite">Selecciona una animación.</p>
+    <div class="button-row">
+      <button type="button" id="animation-play" disabled>▶ Reproducir</button>
+      <button type="button" id="animation-stop" disabled>Restablecer pose</button>
+    </div>
+    <label class="field-label" for="animation-time">Línea de tiempo <output id="animation-time-value">0:00.0 / 0:00.0</output></label>
+    <input id="animation-time" type="range" min="0" max="1" step="0.001" value="0" disabled>
+    <label class="field-label" for="animation-speed">Velocidad</label>
+    <select id="animation-speed"><option value="0.5">0,5 ×</option><option value="1" selected>1 ×</option><option value="1.5">1,5 ×</option><option value="2">2 ×</option></select>
+    <label class="check"><input id="animation-loop" type="checkbox" checked> Repetir animación</label>
+    <small>El movimiento se calcula en tu navegador. Algunas animaciones aditivas y las curvas faciales quedan pendientes.</small>
+  </aside>
+
+  <aside id="pose-panel" class="studio-panel" hidden aria-label="Pose de huesos">
+    <div class="panel-head"><h2>Pose</h2><button type="button" data-close aria-label="Cerrar panel">×</button></div>
+    <p>Pausa la animación y ajusta la rotación local de un hueso. Los cambios se aplican sobre el fotograma actual.</p>
+    <label class="field-label" for="pose-bone">Hueso</label>
+    <select id="pose-bone"><option value="">Selecciona un hueso…</option></select>
+    <div id="pose-axes" hidden>
+      <label class="field-label" for="pose-x">Rotación X <output id="pose-x-value">0°</output></label>
+      <input id="pose-x" type="range" min="-90" max="90" step="1" value="0">
+      <label class="field-label" for="pose-y">Rotación Y <output id="pose-y-value">0°</output></label>
+      <input id="pose-y" type="range" min="-90" max="90" step="1" value="0">
+      <label class="field-label" for="pose-z">Rotación Z <output id="pose-z-value">0°</output></label>
+      <input id="pose-z" type="range" min="-90" max="90" step="1" value="0">
+    </div>
+    <div class="button-row"><button type="button" id="pose-reset" disabled>Restablecer ajustes de pose</button></div>
+    <small>Las expresiones faciales (morph targets) llegarán en la siguiente fase.</small>
   </aside>
 
   <aside id="scene-panel" class="studio-panel" hidden aria-label="Escena e iluminación">
@@ -115,8 +152,8 @@
   <aside id="help-panel" class="studio-panel" hidden aria-label="Ayuda del estudio">
     <div class="panel-head"><h2>Estudio UModel</h2><button type="button" data-close aria-label="Cerrar panel">×</button></div>
     <p>Este estudio usa el <strong>motor propio de WuWa Studio</strong>: lee <code>.uemodel</code>, sus materiales y sus texturas, y los dibuja con three.js. Arrastra para orbitar, usa la rueda para acercar y el clic derecho para desplazar.</p>
-    <p><strong>Modelos</strong> abre el personaje incluido o una carpeta local; <strong>Escena</strong> cambia fondo, piso, giro, luz y exposición; <strong>Partes</strong> oculta secciones de material; <strong>Referencia</strong> añade guías de dibujo y capturas PNG; <strong>Recursos</strong> descarga el modelo con sus materiales y texturas.</p>
-    <p>Atajos: <kbd>P</kbd> capturar PNG, <kbd>F</kbd> restaurar la vista y <kbd>Esc</kbd> cerrar paneles. Las animaciones, la pose y las expresiones llegarán en las siguientes fases del motor.</p>
+    <p><strong>Modelos</strong> abre el personaje incluido o una carpeta local; <strong>Animar</strong> reproduce archivos .ueanim; <strong>Pose</strong> ajusta huesos; <strong>Escena</strong> cambia fondo y luces; <strong>Partes</strong> oculta secciones; <strong>Referencia</strong> añade guías y capturas; <strong>Recursos</strong> descarga un ZIP local.</p>
+    <p>Atajos: <kbd>Espacio</kbd> reproducir/pausar, <kbd>P</kbd> capturar PNG, <kbd>F</kbd> restaurar la vista y <kbd>Esc</kbd> cerrar paneles. Las expresiones faciales llegarán en la siguiente fase.</p>
   </aside>
 
   <div id="loading" role="status" hidden><span class="spinner" aria-hidden="true"></span><span id="loading-text">Cargando modelo…</span></div>

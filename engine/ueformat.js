@@ -352,9 +352,9 @@ export function parseModel(input) {
       if (lod.normals) flipYVector(lod.normals);
       if (lod.tangents) flipYVector(lod.tangents);
       for (const morph of lod.morphs) flipYVector(morph.deltas);
-      for (const bone of model.bones) flipBone(bone);
-      for (const socket of model.sockets) flipBone(socket);
     }
+    for (const bone of model.bones) flipBone(bone);
+    for (const socket of model.sockets) flipBone(socket);
   }
 
   for (const lod of model.lods) assignMorphGroups(lod);

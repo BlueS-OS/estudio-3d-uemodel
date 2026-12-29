@@ -12,7 +12,7 @@ const RESOURCE_ROOT = 'https://cdn.wuwa-studio.invalid/resource/Data/';
 const attachKey = 'wuwa-umodel:animation-folders:v1';
 const selectionKey = 'wuwa-umodel:selected:v1';
 const prefsKey = 'wuwa-studio:prefs:v1';
-const PANELS = ['models', 'scene', 'parts', 'reference', 'resources', 'help'];
+const PANELS = ['models', 'scene', 'animation', 'pose', 'parts', 'reference', 'resources', 'help'];
 
 function readJson(key, fallback) {
   try {
@@ -247,6 +247,65 @@ function setAllPartsVisible(visible) {
 }
 
 // ---------------------------------------------------------------------------
+// Animación y pose: los archivos locales se descargan solo al seleccionarlos.
+// ---------------------------------------------------------------------------
+
+let animationGeneration = 0;
+
+function clock(seconds) {
+  const n = Math.max(0, Number(seconds) || 0);
+  return `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, '0')}.${Math.floor((n % 1) * 10)}`;
+}
+
+function syncAnimationUi() {
+  const duration = viewer?.animationDuration || 0;
+  const time = viewer?.animationTime || 0;
+  $('#animation-time').max = String(duration || 1);
+  $('#animation-time').value = String(Math.min(time, duration));
+  $('#animation-time').disabled = !viewer?.animation;
+  $('#animation-time-value').textContent = `${clock(time)} / ${clock(duration)}`;
+  $('#animation-play').disabled = !viewer?.animation;
+  $('#animation-play').textContent = viewer?.playing ? 'Ⅱ Pausar' : '▶ Reproducir';
+  $('#animation-stop').disabled = !viewer?.animation;
+}
+
+function renderAnimationList(source) {
+  const select = $('#animation-select');
+  const currentUrl = viewer?.animation?.url;
+  select.replaceChildren(new Option('Elige una animación…', ''));
+  for (const url of source?.animationUrls || []) {
+    const name = decodeURIComponent(url.split('/').at(-1)).replace(/\.ueanim$/i, '');
+    select.add(new Option(name, url));
+  }
+  if (currentUrl && source?.animationUrls?.includes(currentUrl)) select.value = currentUrl;
+  select.disabled = !source?.animationUrls?.length;
+  $('#animation-status').textContent = select.disabled
+    ? 'No hay animaciones para este modelo. Añade una carpeta local en Modelos.'
+    : `${source.animationUrls.length} animaciones locales disponibles.`;
+  syncAnimationUi();
+}
+
+function renderPoseBones() {
+  const select = $('#pose-bone');
+  select.replaceChildren(new Option('Selecciona un hueso…', ''));
+  for (const [index, bone] of (viewer?.rig?.bones || []).entries()) select.add(new Option(bone.name, String(index)));
+  select.disabled = !viewer?.rig;
+  $('#pose-axes').hidden = true;
+  $('#pose-reset').disabled = !viewer?.rig;
+}
+
+function syncPoseAxes() {
+  const index = Number($('#pose-bone').value);
+  const rotation = viewer?.pose.get(index) || [0, 0, 0];
+  $('#pose-axes').hidden = !$('#pose-bone').value;
+  for (const [axis, n] of [['x', 0], ['y', 1], ['z', 2]]) {
+    const degrees = Math.round(rotation[n] * 180 / Math.PI);
+    $(`#pose-${axis}`).value = String(degrees);
+    $(`#pose-${axis}-value`).textContent = `${degrees}°`;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Recursos (ZIP local)
 // ---------------------------------------------------------------------------
 
@@ -334,6 +393,7 @@ function selectionModel() {
       subtitle: 'Wuthering Waves · UModel',
       modelUrl: variant.Model,
       animations: animations.size,
+      animationUrls: [...animations],
       resourceIds: [...new Set(folders.map((entry) => entry.id).filter(Boolean))],
     };
   }
@@ -349,6 +409,7 @@ function selectionModel() {
     subtitle: 'Carpeta UModel local',
     modelUrl: RESOURCE_ROOT + model.virtual,
     animations: animationPaths.size,
+    animationUrls: [...animationPaths].map((path) => RESOURCE_ROOT + path),
     resourceIds: [...new Set([...folders.map((folder) => folder.id), entry.id].filter(Boolean))],
   };
 }
@@ -362,7 +423,9 @@ async function loadCurrent() {
     return;
   }
   const generation = ++loadGeneration;
+  animationGeneration++;
   currentModel = null;
+  renderAnimationList(source);
   window.__STUDIO_IMPORT_ID = source.id || null;
   window.__STUDIO_RESOURCE_IDS = source.resourceIds;
   $('.character strong').textContent = source.name;
@@ -382,6 +445,7 @@ async function loadCurrent() {
     });
     if (!info || generation !== loadGeneration) return;
     currentModel = { ...source, info };
+    renderPoseBones();
     renderParts(info);
     updateResources(info);
     const summary = `${info.stats.name}: ${info.stats.vertices.toLocaleString('es-ES')} vértices, ${info.stats.triangles.toLocaleString('es-ES')} triángulos, ${info.sections.length} partes.`;
@@ -420,6 +484,10 @@ function toggleAttach(entry) {
   else ids.delete(entry.id);
   attached[key] = [...ids];
   writeJson(attachKey, attached);
+  const source = selectionModel();
+  window.__STUDIO_RESOURCE_IDS = source.resourceIds;
+  if (viewer?.animation && !source.animationUrls.includes(viewer.animation.url)) viewer.stopAnimation();
+  renderAnimationList(source);
   return enabled;
 }
 
@@ -480,7 +548,7 @@ function renderModelList() {
         try {
           const enabled = toggleAttach(entry);
           $('#import-result').textContent = enabled
-            ? `${entry.animations} animaciones preparadas para el modelo actual. Se reproducirán cuando el visor incorpore la línea de tiempo.`
+            ? `${entry.animations} animaciones disponibles en el panel Animar.`
             : 'Animaciones separadas del modelo actual.';
           renderModelList();
         } catch (error) {
@@ -578,6 +646,65 @@ function bindUi() {
   $('#parts-all').addEventListener('click', () => setAllPartsVisible(true));
   $('#parts-none').addEventListener('click', () => setAllPartsVisible(false));
 
+  $('#animation-select').addEventListener('change', async (event) => {
+    const url = event.target.value;
+    const generation = ++animationGeneration;
+    if (!url || !viewer) {
+      viewer?.stopAnimation();
+      syncAnimationUi();
+      return;
+    }
+    viewer.stopAnimation();
+    syncAnimationUi();
+    $('#animation-status').textContent = 'Leyendo animación local…';
+    try {
+      const info = await viewer.loadAnimation(url);
+      if (generation !== animationGeneration || !info) return;
+      $('#animation-status').textContent = `${info.name} · ${info.frames} fotogramas · ${info.bones} huesos.`;
+      viewer.playing = true;
+      syncAnimationUi();
+    } catch (error) {
+      if (generation !== animationGeneration) return;
+      $('#animation-status').textContent = error?.message || 'No se pudo leer la animación.';
+      syncAnimationUi();
+    }
+  });
+  $('#animation-play').addEventListener('click', () => {
+    if (!viewer?.animation) return;
+    if (!viewer.playing && viewer.animationTime >= viewer.animationDuration) viewer.seekAnimation(0);
+    viewer.playing = !viewer.playing;
+    syncAnimationUi();
+  });
+  $('#animation-stop').addEventListener('click', () => {
+    if (!viewer) return;
+    animationGeneration++;
+    viewer.stopAnimation();
+    $('#animation-select').value = '';
+    $('#animation-status').textContent = 'Pose de repos restaurada.';
+    syncPoseAxes();
+    syncAnimationUi();
+  });
+  $('#animation-time').addEventListener('input', (event) => {
+    if (!viewer?.animation) return;
+    viewer.playing = false;
+    viewer.seekAnimation(Number(event.target.value));
+    syncAnimationUi();
+  });
+  $('#animation-speed').addEventListener('change', (event) => { if (viewer) viewer.playbackSpeed = Number(event.target.value); });
+  $('#animation-loop').addEventListener('change', (event) => { if (viewer) viewer.animationLoop = event.target.checked; });
+  $('#pose-bone').addEventListener('change', syncPoseAxes);
+  for (const axis of ['x', 'y', 'z']) $(`#pose-${axis}`).addEventListener('input', (event) => {
+    if (!$('#pose-bone').value) return;
+    viewer?.setBoneRotation(Number($('#pose-bone').value), axis, Number(event.target.value));
+    $(`#pose-${axis}-value`).textContent = `${event.target.value}°`;
+    syncAnimationUi();
+  });
+  $('#pose-reset').addEventListener('click', () => {
+    viewer?.clearPose();
+    syncPoseAxes();
+  });
+  setInterval(() => { if (viewer?.animation) syncAnimationUi(); }, 100);
+
   $('#resources-download').addEventListener('click', downloadResources);
 
   $$('[data-guide]').forEach((input) => input.addEventListener('change', () => {
@@ -635,6 +762,10 @@ function bindUi() {
     } else if (key === 'f') {
       event.preventDefault();
       doReset();
+    } else if (key === ' ' && viewer?.animation) {
+      event.preventDefault();
+      viewer.playing = !viewer.playing;
+      syncAnimationUi();
     }
   });
 
@@ -654,6 +785,8 @@ async function start() {
   applyPrefsToViewer();
   syncSceneControls();
   bindUi();
+  renderAnimationList(null);
+  renderPoseBones();
   renderModelList();
   await refreshModels();
   restoreSelection();

@@ -23,6 +23,7 @@ test('rutas locales, contenido estático y rangos', async () => {
       ['/studio/style.css', '#viewport'],
       ['/engine/viewer.js', 'class Viewer'],
       ['/engine/ueformat.js', 'parseModel'],
+      ['/engine/rig.js', 'packWeights'],
       ['/engine/materials.js', 'MaterialStore'],
     ]) {
       const response = await fetch(base + url);
@@ -48,7 +49,7 @@ test('rutas locales, contenido estático y rangos', async () => {
     assert.equal((await fetch(base + '/studio/app.js')).status, 404, 'El puente antiguo ya no se publica');
     if (runtimeInstalled) {
       for (const url of [
-        '/engine/ueformat.js', '/engine/paths.js', '/engine/materials.js', '/engine/viewer.js', '/engine/zip.js',
+        '/engine/ueformat.js', '/engine/paths.js', '/engine/materials.js', '/engine/rig.js', '/engine/viewer.js', '/engine/zip.js',
         '/engine/lib/three.module.min.js', '/engine/lib/OrbitControls.js', '/engine/lib/THREE-LICENSE.txt',
         '/css/wuwa-theme.css', '/data/mirror-manifest.json', '/mirror/mirror.js',
       ]) {
@@ -100,6 +101,23 @@ test('rutas lógicas de recursos del motor', async () => {
   assert.equal(zipPath(RESOURCE_BASE + 'Aki/Character/Foo.uemodel'), 'Game/Aki/Character/Foo.uemodel');
   assert.equal(zipPath('https://example.test/Foo.png'), null);
   assert.equal(zipPath(null), null);
+});
+
+test('pesos de piel y búsqueda de claves animadas', async () => {
+  const { packWeights, keyPair } = await engineModule('rig.js');
+  const skin = packWeights([
+    { vertex: 0, bone: 1, weight: 0.2 }, { vertex: 0, bone: 2, weight: 0.4 },
+    { vertex: 0, bone: 3, weight: 0.1 }, { vertex: 0, bone: 4, weight: 0.2 },
+    { vertex: 0, bone: 5, weight: 0.3 }, { vertex: 99, bone: 1, weight: 1 },
+  ], 2, 6);
+  assert.deepEqual([...skin.indices.slice(0, 4)], [2, 5, 1, 4]);
+  assert.ok(Math.abs(skin.values.slice(0, 4).reduce((a, b) => a + b) - 1) < 1e-6);
+  assert.equal(skin.indices[4], 0);
+  assert.equal(skin.values[4], 1);
+  const keys = [{ frame: 0 }, { frame: 5 }, { frame: 12 }];
+  assert.equal(keyPair([], 1), null);
+  assert.deepEqual(keyPair(keys, 8), [keys[1], keys[2], 3 / 7]);
+  assert.deepEqual(keyPair(keys, 20), [keys[2], keys[2], 0]);
 });
 
 test('el analizador UEFormat lee el UModel y las animaciones locales de Zhezhi', async () => {
