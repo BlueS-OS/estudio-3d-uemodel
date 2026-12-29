@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>WuWa Studio · Demo pública</title>
+  <meta name="description" content="WuWa Studio: demo 3D procedural con temática de Wuthering Waves y visor UModel local para tu equipo.">
+  <meta name="theme-color" content="#070b12">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23070b12'/%3E%3Cpath d='M6 9l5 15 5-11 5 11 5-15' fill='none' stroke='%235fe3d4' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='25' cy='8' r='2' fill='%23f0c97a'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./demo.css">
+  <script type="importmap">{ "imports": { "three": "./assets/three.module.min.js" } }</script>
+</head>
+<body>
+  <div id="scene" aria-label="Escena 3D interactiva: núcleo de resonancia"></div>
+
+  <div id="loading" role="status"><span class="spinner" aria-hidden="true"></span><span>Cargando núcleo de resonancia…</span></div>
+
+  <header id="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">W</span>
+      <div><strong>WuWa Studio</strong><small>DEMO PÚBLICA · NÚCLEO 3D</small></div>
+    </div>
+    <div class="character"><strong>Resonance Core</strong><small>Wuthering Waves · three.js</small></div>
+    <div class="top-actions">
+      <button type="button" id="btn-shot" title="Captura PNG (P)" aria-label="Captura PNG">▣</button>
+      <button type="button" id="btn-reset" title="Restablecer vista (F)" aria-label="Restablecer vista">↺</button>
+      <button type="button" id="btn-full" title="Pantalla completa" aria-label="Pantalla completa">⛶</button>
+      <button type="button" id="btn-help" title="Ayuda" aria-label="Ayuda">?</button>
+    </div>
+  </header>
+
+  <nav id="tools" aria-label="Herramientas de la demo">
+    <button type="button" data-panel="core" aria-pressed="false"><span>◈</span>Núcleo</button>
+    <button type="button" data-panel="install" aria-pressed="false"><span>⬡</span>Instalar</button>
+    <div class="tool-sep" aria-hidden="true"></div>
+    <a class="tool-link" href="https://github.com/BlueS-OS/estudio-3d-uemodel" target="_blank" rel="noopener" title="Repositorio en GitHub"><span>↗</span>GitHub</a>
+  </nav>
+
+  <aside id="core-panel" class="panel" hidden aria-label="Controles del núcleo">
+    <div class="panel-head"><h2>Núcleo de resonancia</h2><button type="button" data-close aria-label="Cerrar panel">×</button></div>
+    <p>Ajusta el pulso y la órbita del núcleo. Toda la escena se genera en tiempo real con geometría y shaders propios.</p>
+    <div class="seg" role="group" aria-label="Modo de animación">
+      <button type="button" data-mode="equilibrio" aria-pressed="true">Equilibrio</button>
+      <button type="button" data-mode="pulso" aria-pressed="false">Pulso</button>
+      <button type="button" data-mode="tormenta" aria-pressed="false">Tormenta</button>
+    </div>
+    <label class="check"><input type="checkbox" id="auto-orbit" checked> Giro automático de cámara</label>
+    <label class="check"><input type="checkbox" id="show-wire" checked> Mostrar malla de resonancia</label>
+    <dl class="stats">
+      <div><dt>Triángulos</dt><dd id="stat-tris">—</dd></div>
+      <div><dt>Llamadas</dt><dd id="stat-calls">—</dd></div>
+      <div><dt>Motor</dt><dd>three r170</dd></div>
+    </dl>
+    <p class="hint">Arrastra para orbitar · rueda para acercar · clic derecho para desplazar.</p>
+  </aside>
+
+  <aside id="install-panel" class="panel" hidden aria-label="Cómo ejecutar el visor UModel local">
+    <div class="panel-head"><h2>Visor UModel local</h2><button type="button" data-close aria-label="Cerrar panel">×</button></div>
+    <p>Esta página es la demo pública, sin modelos del juego. El visor completo de Zhezhi se ejecuta en tu equipo con Node.js y tus propios recursos autorizados.</p>
+    <ol class="steps">
+      <li>
+        <span>Clona el repositorio.</span>
+        <div class="cmd"><code>git clone https://github.com/BlueS-OS/estudio-3d-uemodel.git</code><button type="button" data-copy="git clone https://github.com/BlueS-OS/estudio-3d-uemodel.git">Copiar</button></div>
+      </li>
+      <li>
+        <span>Añade tus recursos locales en <code>vendor/</code>, <code>css/character-model.css</code>, <code>data/</code> y <code>mirror/resource/</code>. Consulta el README.</span>
+      </li>
+      <li>
+        <span>Inicia el servidor y abre el estudio.</span>
+        <div class="cmd"><code>node server.js</code><button type="button" data-copy="node server.js">Copiar</button></div>
+      </li>
+    </ol>
+    <p class="link-row"><a href="https://github.com/BlueS-OS/estudio-3d-uemodel" target="_blank" rel="noopener">Ver repositorio y README ↗</a></p>
+    <button type="button" class="primary-action" id="btn-install-close">Volver a la demo</button>
+  </aside>
+
+  <aside id="help-panel" class="panel" hidden aria-label="Ayuda de la demo">
+    <div class="panel-head"><h2>Acerca de la demo</h2><button type="button" data-close aria-label="Cerrar panel">×</button></div>
+    <p><strong>WuWa Studio</strong> es una interfaz local para explorar modelos UModel con temática de Wuthering Waves.</p>
+    <p>Esta demo pública usa un núcleo 3D procedural creado con código propio y <a href="https://threejs.org" target="_blank" rel="noopener">three.js</a> (MIT). No incluye ni redistribuye modelos, texturas ni motores de terceros.</p>
+    <p>Atajos: <kbd>Espacio</kbd> pausa, <kbd>P</kbd> captura PNG, <kbd>F</kbd> restablece la vista y <kbd>Esc</kbd> cierra los paneles.</p>
+    <button type="button" class="primary-action" id="btn-help-close">Entendido</button>
+  </aside>
+
+  <section id="dock" aria-label="Controles de reproducción">
+    <button type="button" id="btn-play" class="round" title="Pausar (Espacio)" aria-label="Pausar">❚❚</button>
+    <label class="sr-only" for="mode-select">Modo de animación</label>
+    <select id="mode-select">
+      <option value="equilibrio">Órbita serena</option>
+      <option value="pulso">Pulso resonante</option>
+      <option value="tormenta">Marea estelar</option>
+    </select>
+    <label class="sr-only" for="intensity">Intensidad de resonancia</label>
+    <input id="intensity" type="range" min="0" max="100" value="55" step="1">
+    <span id="intensity-readout" aria-hidden="true">55%</span>
+    <span id="time-readout" aria-hidden="true">0.0 s</span>
+    <button type="button" id="btn-shot-dock" class="round" title="Captura PNG (P)" aria-label="Captura PNG">▣</button>
+  </section>
+
+  <p id="status" role="status" aria-live="polite"></p>
+  <noscript><p class="noscript">Activa JavaScript para ver la demo 3D interactiva. El visor UModel local se documenta en el README del repositorio.</p></noscript>
+  <script type="module" src="./demo.js"></script>
+</body>
+</html>

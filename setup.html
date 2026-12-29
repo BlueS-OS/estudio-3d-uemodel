@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WuWa Studio · configuración local</title>
+  <link rel="stylesheet" href="/studio/style.css">
+  <style>
+    body {
+      overflow: auto; padding: min(6vw, 56px);
+      background:
+        radial-gradient(900px 520px at 50% 112%, rgba(27, 118, 124, .38), transparent 64%),
+        radial-gradient(700px 420px at 92% -10%, rgba(240, 201, 122, .10), transparent 62%),
+        #070b12;
+    }
+    main {
+      max-width: 720px; margin: 5vh auto; padding: 30px;
+      background: linear-gradient(180deg, rgba(17, 29, 42, .96), rgba(9, 16, 25, .96));
+      border: 1px solid rgba(95, 227, 212, .24); border-radius: 18px;
+      box-shadow: 0 18px 60px #000b, inset 0 1px 0 rgba(255, 255, 255, .04);
+    }
+    h1 { font-family: var(--font-display); font-size: 26px; color: #5fe3d4; letter-spacing: .02em; }
+    p, li { line-height: 1.65; color: #d5e0e9; }
+    code { padding: 2px 5px; border-radius: 4px; background: #142331; color: #9bf3ea; }
+    a { color: #8be9df; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>WuWa Studio · configuración local</h1>
+    <p>Esta descarga pública contiene únicamente el código del estudio. No incluye modelos, texturas, datos del juego ni el motor de terceros.</p>
+    <p>Para usar el visor en tu equipo, proporciona <strong>tus propias copias autorizadas</strong> de los recursos que requiere el motor en <code>vendor/</code>, <code>css/</code>, <code>data/</code> y <code>mirror/</code>. Consulta <code>README.md</code> para la estructura y sus límites. No redistribuyas recursos sin permiso.</p>
+    <p>Reinicia <code>node server.js</code> tras configurar los archivos. No hay un <code>.uemodel</code> libre incluido: el RobotExpressive CC0 es GLB y este motor no puede abrirlo directamente.</p>
+  </main>
+</body>
+</html>

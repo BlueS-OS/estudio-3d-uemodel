@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <base href="/">
+  <title>WuWa Studio · Zhezhi UModel</title>
+  <meta name="theme-color" content="#070b12">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23070b12'/%3E%3Cpath d='M6 9l5 15 5-11 5 11 5-15' fill='none' stroke='%235fe3d4' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='25' cy='8' r='2' fill='%23f0c97a'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/css/wuwa-theme.css">
+  <link rel="stylesheet" href="/css/character-model.css">
+  <link rel="stylesheet" href="/studio/style.css">
+</head>
+<body>
+  <div id="model-section" aria-label="Visor de Zhezhi UModel · WuWa Studio"></div>
+  <div id="drawing-guides" aria-hidden="true"></div>
+  <header id="topbar">
+    <div class="brand"><span class="brand-mark">W</span><div><strong>WuWa Studio</strong><small>VISOR UMODEL · ZHEZHI</small></div></div>
+    <div class="character"><strong>Zhezhi</strong><small>Wuthering Waves · UModel</small></div>
+    <div class="top-actions">
+      <button type="button" data-native="screenshot" title="Captura PNG (P)" aria-label="Captura PNG">▣</button>
+      <button type="button" data-native="reset" title="Restablecer vista (F)" aria-label="Restablecer vista">↺</button>
+      <button type="button" data-native="fullscreen" title="Pantalla completa" aria-label="Pantalla completa">⛶</button>
+      <button type="button" id="help-button" title="Ayuda" aria-label="Ayuda">?</button>
+    </div>
+  </header>
+  <nav id="tools" aria-label="Herramientas de dibujo y animación">
+    <button type="button" data-panel="models" aria-pressed="false"><span>⬡</span>Modelos</button>
+    <button type="button" data-panel="anim" aria-pressed="false"><span>☷</span>Animaciones</button>
+    <button type="button" data-panel="pose" aria-pressed="false"><span>◇</span>Pose</button>
+    <button type="button" data-panel="scene" aria-pressed="false"><span>▧</span>Escena</button>
+    <button type="button" data-panel="morphs" aria-pressed="false"><span>☻</span>Expresiones</button>
+    <button type="button" data-panel="parts" aria-pressed="false"><span>◈</span>Partes</button>
+    <button type="button" data-panel="reference" aria-pressed="false"><span>✎</span>Referencia</button>
+    <div class="tool-sep"></div>
+    <button type="button" data-native="zip"><span>↓</span>Recursos</button>
+  </nav>
+  <aside id="models-panel" class="studio-panel" hidden aria-label="Modelos UModel locales">
+    <div class="panel-head"><h2>Modelos UModel</h2><button type="button" data-close aria-label="Cerrar panel">×</button></div>
+    <p>Pega la ruta absoluta de una carpeta con .uemodel o .ueanim. Puedes adjuntar animaciones de otra carpeta al personaje abierto. Se leen desde este equipo; no se copian ni se suben.</p>
+    <form id="import-folder-form">
+      <label for="folder-path">Ruta de la carpeta</label>
+      <input id="folder-path" type="text" placeholder="C:\ruta\a\export\personaje" required autocomplete="off" spellcheck="false">
+      <button type="submit">Añadir carpeta</button>
+    </form>
+    <p id="import-result" role="status"></p>
+    <div id="model-list"></div>
+    <small>Las carpetas y las animaciones adjuntas se recuerdan al reiniciar. Adjunta clips solo al personaje con el mismo esqueleto. Si mueves una carpeta, añade su nueva ruta.</small>
+  </aside>
+  <aside id="animation-browser" class="studio-panel" hidden aria-label="Buscar animaciones">
+    <div class="panel-head"><h2>Explorar clips</h2><button type="button" data-close aria-label="Cerrar panel">×</button></div>
+    <label for="clip-search">Buscar por nombre</label>
+    <input id="clip-search" type="search" placeholder="Buscar caminar, diálogo, pose…" autocomplete="off">
+    <p id="clip-count" aria-live="polite"></p>
+    <label class="clip-physics-option"><input id="auto-dialog-physics" type="checkbox" checked> Evitar doble física en clips de diálogo</label>
+    <p id="clip-physics-status" role="status" aria-live="polite"></p>
+    <div id="clip-results"></div>
+    <small>Los clips se reproducen con los controles originales de la barra inferior. Pulsa / para buscar.</small>
+  </aside>
+  <aside id="reference-panel" class="studio-panel" hidden aria-label="Guías de referencia">
+    <div class="panel-head"><h2>Referencia de dibujo</h2><button type="button" data-close aria-label="Cerrar panel">×</button></div>
+    <p>Guías visuales sobre el modelo para estudiar silueta y composición. No modifican el UModel.</p>
+    <label><input type="checkbox" data-guide="center"> Eje central</label>
+    <label><input type="checkbox" data-guide="thirds"> Regla de tercios</label>
+    <label><input type="checkbox" data-guide="eye"> Línea horizontal</label>
+    <label>Altura de la línea <input id="eye-height" type="range" min="10" max="90" value="50"></label>
+    <button type="button" data-native="screenshot">Capturar modelo PNG</button>
+    <small>La captura nativa contiene el modelo, no las guías. Para un fondo transparente, abre Escena → Transparent.</small>
+  </aside>
+  <aside id="help-panel" class="studio-panel" hidden aria-label="Ayuda del estudio">
+    <div class="panel-head"><h2>Estudio UModel</h2><button type="button" data-close aria-label="Cerrar panel">×</button></div>
+    <p>En <strong>Modelos</strong>, pega la ruta absoluta de una carpeta exportada con .uemodel y elige un personaje del listado; también puedes adjuntar carpetas con solo .ueanim. La elección se recuerda en este navegador. Arrastra para orbitar, rueda para acercar y clic derecho para desplazar. Usa Animaciones para buscar clips y ajustar el contorno; Pose para mover articulaciones; Escena para iluminación y fondo.</p>
+    <p>Expresiones abre los morph targets originales, Partes permite ocultar mallas y Referencia muestra guías de dibujo. Pulsa <kbd>/</kbd> para buscar animaciones, <kbd>Espacio</kbd> para pausar, <kbd>P</kbd> para capturar, <kbd>F</kbd> para restaurar la vista y <kbd>Esc</kbd> para cerrar paneles.</p>
+    <p>Este visor mantiene los materiales, armas, animaciones y física del motor UModel local. No importa poses BVH/VRMA ni ejecuta herramientas GLB sobre este modelo.</p>
+  </aside>
+  <p id="status" role="status" aria-live="polite"></p>
+  <script>
+    window.addEventListener('error', (event) => {
+      document.querySelector('#status').textContent = 'Error al iniciar: ' + (event.error?.message || event.message);
+    });
+    window.addEventListener('unhandledrejection', (event) => {
+      document.querySelector('#status').textContent = 'Error al cargar: ' + (event.reason?.message || event.reason);
+    });
+    window.__NUXT__ = { config: { app: { baseURL: '/', buildAssetsDir: '/vendor/', cdnURL: '' } } };
+    window.__WUWA_STUDIO__ = {
+      _route: { query: Object.fromEntries(new URLSearchParams(location.search)), params: {}, path: '/', fullPath: location.pathname + location.search, hash: '', name: undefined, meta: {} },
+      $config: { public: {} }, _processingMiddleware: false,
+      payload: { config: window.__NUXT__.config },
+    };
+  </script>
+  <script type="module" src="/studio/studio-main.js"></script>
+  <script src="/studio/app.js" defer></script>
+</body>
+</html>

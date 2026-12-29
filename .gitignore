@@ -1,0 +1,20 @@
+# Recursos locales de WuWa Studio: motor, estilos, datos y espejo de recursos.
+# Solo permanecen en el equipo del propietario. Nunca forzar git add sobre estas rutas.
+/vendor/
+/data/
+
+# De css/ y mirror/ solo se publica el código propio; el resto sigue siendo local.
+/css/*
+!/css/wuwa-theme.css
+/mirror/*
+!/mirror/mirror.js
+!/mirror/download.js
+
+# Herramienta local de diagnóstico que requiere el espejo privado de Zhezhi.
+/browser-smoke.cjs
+/browser-docs-smoke.cjs
+
+# Copias temporales y datos locales.
+*.log
+*.tmp
+node_modules/
