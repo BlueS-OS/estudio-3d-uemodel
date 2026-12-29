@@ -7,8 +7,9 @@ const { folderId, indexFolder, resolveAsset, listEntry } = require('./local-mode
 const root = __dirname;
 const defaultCatalogFile = path.join(root, 'data', 'models.local.json');
 const runtimeFiles = [
-  'vendor/character-model.js', 'vendor/viewer-app.js', 'css/wuwa-theme.css',
-  'css/character-model.css', 'data/viewer-data.js', 'data/mirror-manifest.json',
+  'engine/ueformat.js', 'engine/paths.js', 'engine/materials.js', 'engine/viewer.js', 'engine/zip.js',
+  'engine/lib/three.module.min.js', 'engine/lib/OrbitControls.js',
+  'css/wuwa-theme.css', 'data/viewer-data.js', 'data/mirror-manifest.json',
   'mirror/mirror.js', 'mirror/resource',
 ];
 const types = {

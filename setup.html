@@ -28,9 +28,9 @@
 <body>
   <main>
     <h1>WuWa Studio · configuración local</h1>
-    <p>Esta descarga pública contiene únicamente el código del estudio. No incluye modelos, texturas, datos del juego ni el motor de terceros.</p>
-    <p>Para usar el visor en tu equipo, proporciona <strong>tus propias copias autorizadas</strong> de los recursos que requiere el motor en <code>vendor/</code>, <code>css/</code>, <code>data/</code> y <code>mirror/</code>. Consulta <code>README.md</code> para la estructura y sus límites. No redistribuyas recursos sin permiso.</p>
-    <p>Reinicia <code>node server.js</code> tras configurar los archivos. No hay un <code>.uemodel</code> libre incluido: el RobotExpressive CC0 es GLB y este motor no puede abrirlo directamente.</p>
+    <p>Esta descarga pública contiene el código propio del estudio: la interfaz, el servidor local y su <strong>motor UModel propio</strong> en <code>engine/</code>, escrito desde cero sobre three.js (MIT). No incluye modelos, texturas, animaciones ni datos del juego, ni código de visores de terceros.</p>
+    <p>Para usar el visor en tu equipo, proporciona <strong>tus propias copias autorizadas</strong> de los recursos locales que necesita el estudio: <code>data/viewer-data.js</code>, <code>data/mirror-manifest.json</code> y <code>mirror/resource/</code>. Consulta <code>README.md</code> para la estructura y sus límites. No redistribuyas recursos sin permiso.</p>
+    <p>Reinicia <code>node server.js</code> tras configurar los archivos. No hay un <code>.uemodel</code> libre incluido: el motor propio lee <code>.uemodel</code> y <code>.ueanim</code>, no GLB.</p>
   </main>
 </body>
 </html>

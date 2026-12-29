@@ -3,38 +3,55 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
+const { pathToFileURL } = require('node:url');
 const { folderId, indexFolder, resolveAsset } = require('./local-models');
 const { createServer, resolveFile } = require('./server');
+
+const engineModule = (file) => import(pathToFileURL(path.join(__dirname, 'engine', file)).href);
 
 test('rutas locales, contenido estático y rangos', async () => {
   const server = createServer();
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
-    const runtimeInstalled = fs.existsSync(path.join(__dirname, 'vendor/character-model.js')) && fs.existsSync(path.join(__dirname, 'mirror/resource'));
+    const runtimeInstalled = fs.existsSync(path.join(__dirname, 'engine/viewer.js')) && fs.existsSync(path.join(__dirname, 'mirror/resource'));
     for (const [url, content] of [
       ['/studio/', runtimeInstalled ? 'WuWa Studio · Zhezhi UModel' : 'configuración local'],
       ['/', runtimeInstalled ? 'WuWa Studio · Zhezhi UModel' : 'configuración local'],
       ['/setup.html', 'configuración local'],
-      ['/studio/app.js', 'openPanel'],
-      ['/studio/studio-main.js', 'CharacterModel'],
-      ['/studio/style.css', 'model-stage'],
+      ['/studio/studio-main.js', 'engine/viewer\\.js'],
+      ['/studio/style.css', '#viewport'],
+      ['/engine/viewer.js', 'class Viewer'],
+      ['/engine/ueformat.js', 'parseModel'],
+      ['/engine/materials.js', 'MaterialStore'],
     ]) {
       const response = await fetch(base + url);
       assert.equal(response.status, 200, url);
       assert.match(await response.text(), new RegExp(content), url);
     }
-    const range = await fetch(base + '/studio/app.js', { headers: { Range: 'bytes=0-9' } });
+    const index = await (await fetch(base + '/studio/')).text();
+    if (runtimeInstalled) {
+      assert.doesNotMatch(index, /vendor\/|character-model\.css|app\.js/, 'El estudio no depende del motor de terceros');
+      assert.match(index, /"three":\s*"\/engine\/lib\/three\.module\.min\.js"/);
+      const studio = await (await fetch(base + '/studio/studio-main.js')).text();
+      assert.doesNotMatch(studio, /vendor\//, 'El estudio no importa scripts de vendor/');
+    }
+    const range = await fetch(base + '/studio/studio-main.js', { headers: { Range: 'bytes=0-9' } });
     assert.equal(range.status, 206);
     assert.equal((await range.arrayBuffer()).byteLength, 10);
     assert.match(range.headers.get('content-range'), /^bytes 0-9\/\d+$/);
-    const invalid = await fetch(base + '/studio/app.js', { headers: { Range: 'bytes=999999-' } });
+    const invalid = await fetch(base + '/studio/studio-main.js', { headers: { Range: 'bytes=999999-' } });
     assert.equal(invalid.status, 416);
-    const head = await fetch(base + '/studio/app.js', { method: 'HEAD' });
+    const head = await fetch(base + '/studio/studio-main.js', { method: 'HEAD' });
     assert.equal(head.status, 200);
     assert.equal(await head.text(), '');
+    assert.equal((await fetch(base + '/studio/app.js')).status, 404, 'El puente antiguo ya no se publica');
     if (runtimeInstalled) {
-      for (const url of ['/vendor/viewer-app.js', '/vendor/character-model.js', '/css/wuwa-theme.css', '/data/mirror-manifest.json', '/mirror/mirror.js']) {
+      for (const url of [
+        '/engine/ueformat.js', '/engine/paths.js', '/engine/materials.js', '/engine/viewer.js', '/engine/zip.js',
+        '/engine/lib/three.module.min.js', '/engine/lib/OrbitControls.js', '/engine/lib/THREE-LICENSE.txt',
+        '/css/wuwa-theme.css', '/data/mirror-manifest.json', '/mirror/mirror.js',
+      ]) {
         assert.equal((await fetch(base + url)).status, 200, url);
       }
       const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, 'data/mirror-manifest.json'), 'utf8'));
@@ -63,10 +80,53 @@ test('sin motor privado muestra instrucciones en lugar de cargar una página rot
 });
 
 test('no permite escapar de los montajes', () => {
-  assert.equal(resolveFile('/vendor/character-model.js'), path.join(__dirname, 'vendor/character-model.js'));
+  assert.equal(resolveFile('/engine/ueformat.js'), path.join(__dirname, 'engine/ueformat.js'));
+  assert.equal(resolveFile('/studio/studio-main.js'), path.join(__dirname, 'studio-main.js'));
   assert.equal(resolveFile('/studio/%2e%2e/server.js'), null);
   assert.equal(resolveFile('/mirror/%5c..%5cserver.js'), null);
   assert.equal(resolveFile('/studio/%00bad'), null);
+});
+
+test('rutas lógicas de recursos del motor', async () => {
+  const { RESOURCE_BASE, materialUrl, textureUrl, resourcePath, zipPath } = await engineModule('paths.js');
+  assert.equal(RESOURCE_BASE, 'https://cdn.wuwa-studio.invalid/resource/Data/Game/');
+  assert.equal(resourcePath('Client/Content/Aki/Character/Role/FemaleM/Zhezhi/R2T1ZhezhiMd10011/Model/T_Foo_D.1'), 'Aki/Character/Role/FemaleM/Zhezhi/R2T1ZhezhiMd10011/Model/T_Foo_D');
+  assert.equal(resourcePath('/Game/Aki/Character/MaterialInstance/Material/MI_5XingStar'), 'Aki/Character/MaterialInstance/Material/MI_5XingStar');
+  assert.equal(materialUrl('Game/Aki/Character/Role/FemaleM/Zhezhi/R2T1ZhezhiMd10011/Model/MI_R2T1ZhezhiMd10011Bangs'),
+    RESOURCE_BASE + 'Aki/Character/Role/FemaleM/Zhezhi/R2T1ZhezhiMd10011/Model/MI_R2T1ZhezhiMd10011Bangs.json');
+  assert.equal(textureUrl('Client/Content/Aki/Character/Role/CommonTexture/Eyes/T_HDMF_EM.0'),
+    RESOURCE_BASE + 'Aki/Character/Role/CommonTexture/Eyes/T_HDMF_EM.png');
+  assert.equal(materialUrl(''), null);
+  assert.equal(zipPath(RESOURCE_BASE + 'Aki/Character/Foo.uemodel'), 'Game/Aki/Character/Foo.uemodel');
+  assert.equal(zipPath('https://example.test/Foo.png'), null);
+  assert.equal(zipPath(null), null);
+});
+
+test('el analizador UEFormat lee el UModel y las animaciones locales de Zhezhi', async () => {
+  const { parseModel, parseAnimation } = await engineModule('ueformat.js');
+  const root = path.join(__dirname, 'mirror/resource/Data/Game/Aki/Character/Role/FemaleM/Zhezhi');
+  const modelFile = path.join(root, 'R2T1ZhezhiMd10011/Model/R2T1ZhezhiMd10011.uemodel');
+  assert.throws(() => parseModel(new ArrayBuffer(4)), /UEFormat|demasiado|incompleto|bloque/i);
+  assert.throws(() => parseAnimation(new ArrayBuffer(4)), /UEFormat|demasiado|incompleto|bloque/i);
+  if (!fs.existsSync(modelFile)) return; // Recursos locales opcionales en equipos sin espejo.
+  const model = parseModel(fs.readFileSync(modelFile));
+  assert.equal(model.name, 'R2T1ZhezhiMd10011');
+  assert.equal(model.bones.length, 220);
+  assert.equal(model.sockets.length, 8);
+  const lod = model.lods[0];
+  assert.equal(lod.positions.length / 3, 29844);
+  assert.equal(lod.indices.length / 3, 35710);
+  assert.equal(lod.materials.length, 8);
+  assert.deepEqual(lod.materials.map((section) => section.name.replace('MI_R2T1ZhezhiMd10011', '')), ['Bangs', 'Hair', 'Face', 'Up', 'Down', 'Eye', 'MI_5XingStar', 'Glass']);
+  assert.equal(lod.morphs.length, 86);
+  assert.ok(lod.morphs.every((morph) => morph.vertices.length > 0 && morph.vertices.length * 3 === morph.deltas.length));
+  assert.ok(Math.max(...lod.indices) < lod.positions.length / 3);
+  const animDir = path.join(root, 'CommonAnim');
+  const animFile = fs.existsSync(animDir) && fs.readdirSync(animDir).find((file) => file.endsWith('.ueanim'));
+  if (!animFile) return;
+  const animation = parseAnimation(fs.readFileSync(path.join(animDir, animFile)));
+  assert.ok(animation.tracks.length > 0 && animation.frameCount > 0 && animation.fps > 0);
+  assert.ok(animation.tracks.some((track) => track.rotations.length > 0));
 });
 
 test('registra una carpeta, sirve recursos indexados y la recuerda al reiniciar', async () => {

@@ -1,0 +1,6 @@
+{
+  "name": "wuwa-studio-engine",
+  "private": true,
+  "type": "module",
+  "description": "Motor de visor UModel propio de WuWa Studio (UEFormat + materiales + escena three.js)."
+}

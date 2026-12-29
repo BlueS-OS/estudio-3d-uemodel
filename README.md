@@ -2,7 +2,7 @@
 
 **Demo pública (GitHub Pages):** <https://blues-os.github.io/estudio-3d-uemodel/> — un núcleo de resonancia 3D procedural («Resonance Core») generado en tiempo real con three.js (MIT) y shaders propios. No usa modelos, texturas ni motores de terceros.
 
-Interfaz y servidor local para explorar modelos UModel y usarlos como referencia para dibujo. **El repositorio público contiene solo el código propio y los archivos MIT de three.js necesarios para la demo**: no incluye personajes, animaciones, texturas, datos de la API, fuentes ni el motor/código original de terceros. No hay licencia identificada que permita redistribuir ese motor. El visor UModel completo necesita tus propios recursos locales (ver más abajo) y está pensado para ejecutarse solo en tu equipo.
+Interfaz y servidor local para explorar modelos UModel y usarlos como referencia para dibujo. **El repositorio público contiene solo el código propio (estudio, servidor y motor UModel en `engine/`) y three.js r170 (MIT)**: no incluye personajes, animaciones, texturas, datos de la API ni código de visores de terceros. El visor UModel completo necesita tus propios recursos locales (ver más abajo) y está pensado para ejecutarse solo en tu equipo.
 
 ## Demo pública (GitHub Pages)
 
@@ -20,44 +20,53 @@ docs/assets/               three.js r170 (three.module.min.js, OrbitControls.js)
 - **Atajos:** `Espacio` pausa, `P` captura PNG, `F` restablece la vista y `Esc` cierra los paneles.
 - Si el navegador no puede iniciar WebGL, la página lo indica y abre el panel **Instalar** en lugar de quedarse en blanco.
 
-## Inicio (visor UModel local)
+## Motor propio (`engine/`)
+
+El estudio local ya no depende de `vendor/`: dibuja los modelos con un motor propio escrito desde cero (licencia MIT, como el resto del código propio) sobre three.js r170 (MIT):
+
+```text
+engine/ueformat.js     analizador UEFormat: .uemodel (LOD, secciones de material, huesos,
+                       sockets, morph targets, UV, tangentes, pesos) y .ueanim (pistas)
+engine/paths.js        rutas lógicas de recursos (Client/Content/… → Game/…)
+engine/materials.js    JSON de materiales de Unreal → materiales de three.js y texturas
+engine/viewer.js       escena, cámara, luces, piso, carga de modelos y capturas
+engine/zip.js          empaquetador ZIP local (método «store»)
+engine/lib/            three.module.min.js, OrbitControls.js y THREE-LICENSE.txt (MIT)
+```
+
+## Inicio (estudio local)
 
 Dentro de `wuwa-studio-uemodel/`, ejecuta `node server.js` o `start.cmd` y abre <http://127.0.0.1:8790/studio/>. Puerto alternativo: `node server.js 9000`. Hace falta Node.js; solo escucha en `127.0.0.1`. Si faltan recursos, se muestra una página de configuración en lugar de un visor roto.
 
+### Fase 1 del visor propio (actual)
+
+- **Modelos**: pega la ruta absoluta de una carpeta exportada que incluya `.uemodel` o solo `.ueanim`. El servidor la indexa (sin copiar ni subir nada) y la recuerda en `data/models.local.json`. Puedes seleccionar un modelo, adjuntar animaciones de otra carpeta al modelo actual y quitar una carpeta del listado sin borrar archivos.
+- **Escena**: fondos (Estudio, Niebla, Noche, Papel y Transparente), piso y cuadrícula, giro automático, iluminación (Estudio, Cálida, Fría), exposición y restablecer vista. Las preferencias se recuerdan en este navegador.
+- **Partes**: muestra u oculta cada sección de material del modelo (flequillo, pelo, rostro, ropa, ojos, cristal…) e indica recortes alfa y materiales translúcidos.
+- **Referencia**: eje central, regla de tercios y línea horizontal ajustable; captura PNG del modelo. Con fondo **Transparente** la captura conserva el canal alfa y las guías no salen en la imagen.
+- **Recursos**: descarga un ZIP con el modelo cargado, sus materiales JSON y las texturas que usa (rutas `Game/…`).
+- **Atajos**: `P` captura PNG, `F` restablece la vista y `Esc` cierra el panel.
+
+Limitaciones conocidas de la Fase 1: los materiales toon del juego se aproximan con materiales PBR (`MeshStandardMaterial` / `MeshPhysicalMaterial`), sin los mapas de brillo `EM` ni el shader toon completo; los cristales translúcidos se aproximan con su color base; huesos, pesos, morph targets y `.ueanim` ya se analizan, pero **la animación, la pose y las expresiones llegan en las Fases 2 y 3**.
+
 ### Recursos locales que no se publican
 
-Para activar la edición UModel necesitas **tus propias copias autorizadas** de un motor compatible, materiales y un modelo, con esta estructura local (todo ignorado por Git):
+Para activar el estudio necesitas **tus propias copias autorizadas** de los recursos del personaje, con esta estructura local (todo ignorado por Git):
 
 ```text
-vendor/                      motor UModel y dependencias JS compatibles
-css/character-model.css      estilos del componente del visor
 data/viewer-data.js          datos del personaje inicial y sus variantes
-data/mirror-manifest.json
-data/models.local.json       rutas de modelos añadidas (se crea al usar el visor)
+data/mirror-manifest.json    índice del espejo local de recursos
+data/models.local.json       rutas de modelos añadidas (se crea al usar el estudio)
 mirror/resource/             modelo, animaciones, materiales y texturas
 ```
 
-De `css/` y `mirror/` sí se publica el código propio: `css/wuwa-theme.css`, `mirror/mirror.js` y `mirror/download.js`.
+De `css/` y `mirror/` sí se publica el código propio: `css/wuwa-theme.css`, `mirror/mirror.js` y `mirror/download.js`. `vendor/`, `css/character-model.css` y `browser-smoke.cjs` siguen ignorados por Git y el estudio ya no los usa.
 
-El visor usa un origen lógico propio (`https://cdn.wuwa-studio.invalid`): `mirror/mirror.js` intercepta esas peticiones y las sirve desde `mirror/` sin salir a la red. Si alguna vez necesitas volver a descargar recursos desde una fuente autorizada, ejecuta `mirror/download.js` (requiere tu `data/viewer-data.js` local) con `WUWA_RESOURCE_ORIGIN` apuntando a tu origen.
+El estudio usa un origen lógico propio (`https://cdn.wuwa-studio.invalid`): `mirror/mirror.js` intercepta esas peticiones y las sirve desde `mirror/` sin salir a la red. Si alguna vez necesitas volver a descargar recursos desde una fuente autorizada, ejecuta `mirror/download.js` (requiere tu `data/viewer-data.js` local) con `WUWA_RESOURCE_ORIGIN` apuntando a tu origen.
 
-El código fue probado **localmente** con los recursos que ya posee el autor, pero no se pueden redistribuir aquí. No uses `git add -f` para incluir las carpetas privadas. GitHub Pages solo publica la demo procedural: no se ofrece un UModel libre de derechos ni se redistribuye el motor o los modelos del juego. Un modelo RobotExpressive CC0 existe en formato **GLB**, pero no sirve como sustituto directo: este motor espera **UModel**.
+El código fue probado **localmente** con los recursos que ya posee el autor, pero no se pueden redistribuir aquí. No uses `git add -f` para incluir las carpetas privadas. GitHub Pages solo publica la demo procedural: no se ofrece un UModel libre de derechos ni se redistribuyen los modelos del juego.
 
-## Herramientas
-
-- **Animaciones**: línea de tiempo, velocidad, outline, armas y efectos del motor UModel. El panel incluye un buscador para encontrar clips entre cientos de entradas sin recorrer el desplegable; `/` enfoca la búsqueda y `Esc` cierra el panel. El interruptor **Evitar doble física en clips de diálogo** apaga el control nativo de pelo/tela al seleccionar `DialogAnim` y solo lo vuelve a encender después si el automatismo lo había apagado. Se puede desactivar para ajustar la física manualmente en Pose.
-- **Modelos**: pega la ruta absoluta de una carpeta exportada que incluya `.uemodel` **o solo `.ueanim`**. Selecciona un modelo, o pulsa **Adjuntar animaciones al modelo actual** para reproducir clips de otra carpeta con el rig abierto. El visor indexa `.ueanim`, materiales JSON y texturas PNG/JPG/WebP sin convertirlos ni copiarlos. Puedes registrar varias carpetas y quitar una entrada sin borrar archivos.
-- **Pose**: articulaciones y herramientas de manipulación del visor UModel.
-- **Escena**: fondo, luces, transparencia y calidad de render.
-- **Expresiones / Partes**: morph targets y visibilidad de mallas.
-- **Referencia**: eje central, tercios y línea horizontal ajustable para encuadrar dibujos. Las guías son visuales y no aparecen en las capturas PNG.
-- **Recursos**: descarga ZIP del visor para uso local.
-
-Atajos: `Espacio` play/pausa, `P` captura PNG, `F` restablecer vista y `Esc` cerrar panel. Para capturar con fondo transparente, usa **Escena → Transparent**.
-
-Los derechos de los modelos del juego y del motor de terceros pertenecen a sus respectivos titulares. **No publiques ni redistribuyas esos recursos sin autorización.** Las poses BVH/VRMA y los shaders GLB de WuWa Studio todavía no están adaptados a UModel.
-
-Las rutas añadidas se guardan solo en `data/models.local.json` (privado e ignorado por Git), y se vuelven a indexar al reiniciar. El modelo seleccionado y sus carpetas de animaciones adjuntas se recuerdan en este navegador. Selecciona una carpeta que incluya los recursos del personaje, no solo el `.uemodel`; si los JSON de materiales o texturas no están exportados, algunas partes pueden verse sin materiales. Se reconocen rutas Unreal bajo `Content/`, `Game/` o `Data/Game/`, y se buscan nombres únicos cuando el export no conserva esa estructura. Las carpetas muy grandes (más de 30 000 archivos útiles) se rechazan: elige una subcarpeta más específica. La importación está disponible **solo desde el servidor local**; el navegador no puede abrir rutas de tu disco en un sitio publicado.
+Las rutas añadidas se guardan solo en `data/models.local.json` (privado e ignorado por Git) y se vuelven a indexar al reiniciar. El modelo seleccionado y sus carpetas de animaciones adjuntas se recuerdan en este navegador. Selecciona una carpeta que incluya los recursos del personaje, no solo el `.uemodel`; si los JSON de materiales o texturas no están exportados, el estudio avisa y muestra esas partes en gris. Se reconocen rutas Unreal bajo `Content/`, `Game/` o `Data/Game/`, y se buscan nombres únicos cuando el export no conserva esa estructura. Las carpetas muy grandes (más de 30 000 archivos útiles) se rechazan: elige una subcarpeta más específica. La importación está disponible **solo desde el servidor local**; el navegador no puede abrir rutas de tu disco en un sitio publicado.
 
 ### Animaciones de diálogo de Zhezhi
 
@@ -67,10 +76,10 @@ Si tienes acceso legítimo a una exportación local de Zhezhi, con **Zhezhi** ab
 <tu-export>/Client/Content/Aki/Sequence/SequenceAnim/DialogAnim/FemaleM/Zhezhi/Body
 ```
 
-Se detectan **126 `.ueanim`**, incluidos los de sus subcarpetas. Pulsa **Adjuntar 126 animaciones al modelo actual** y selecciónalas en la barra de reproducción. La asociación se recuerda para ese modelo; puedes desactivarla desde el mismo botón. El Zhezhi incluido ya contiene un espejo de varios de estos clips: no se duplican en la lista, y al adjuntar la carpeta se priorizan tus archivos locales. Usa animaciones solo con un esqueleto compatible. En `Talk01_Loop` comprobamos pistas animadas de pelo, cintas y falda: si tienes activada la física nativa, la opción automática evita aplicarla de nuevo en los clips `DialogAnim`. **Es una heurística por ruta**, no un análisis individual de todos los clips; si alguno requiere otro ajuste, usa la casilla de física del panel Pose.
+Se detectan los `.ueanim` de esa carpeta y sus subcarpetas (por ejemplo, 126 en una exportación completa de diálogos). Pulsa **Adjuntar N animaciones al modelo actual** para asociarlas al modelo abierto; la asociación se recuerda para ese modelo y puedes desactivarla desde el mismo botón. En la Fase 1 las animaciones solo se cuentan y se preparan: la línea de tiempo y la reproducción llegan en la Fase 2, y usan el mismo esqueleto que el modelo.
 
 Comprobaciones del código: `node --test server.test.js`. La prueba visual local `browser-smoke.cjs` requiere los recursos privados y, por tanto, no se incluye en el repositorio público.
 
 ## Licencia
 
-El código original de la interfaz y el servidor en este repositorio se publica bajo MIT (ver `LICENSE`). La demo de `docs/` incluye three.js r170 y `OrbitControls.js` bajo su propia licencia MIT (ver `docs/assets/THREE-LICENSE.txt`). La licencia MIT **no se aplica** al motor, modelos, texturas, fuentes ni datos de terceros excluidos del repositorio.
+El código original de la interfaz, el servidor y el motor (`engine/`) en este repositorio se publica bajo MIT (ver `LICENSE`). Se incluye three.js r170 y `OrbitControls.js` bajo su propia licencia MIT (ver `engine/lib/THREE-LICENSE.txt` y `docs/assets/THREE-LICENSE.txt`). La licencia MIT **no se aplica** a los modelos, texturas, animaciones, fuentes ni datos de terceros excluidos del repositorio.
